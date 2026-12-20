@@ -21,11 +21,18 @@ def validate(workload):
     require(deployment["metadata"]["namespace"] == service["metadata"]["namespace"], "Namespace mismatch")
     require(service["spec"]["type"] == "ClusterIP", "Service must stay internal")
     containers = spec["template"]["spec"]["containers"]
+    require(bool(containers), "Deployment must contain at least one container")
+    require(all(container.get("ports") for container in containers), "Container ports must not be empty")
     names = {port["name"] for container in containers for port in container["ports"]}
-    require(all(port["targetPort"] in names for port in service["spec"]["ports"]), "Service port mismatch")
+    service_ports = service["spec"].get("ports", [])
+    require(bool(service_ports), "Service ports must not be empty")
+    require(all(port["targetPort"] in names for port in service_ports), "Service port mismatch")
     for container in containers:
         require("readinessProbe" in container and "livenessProbe" in container, "Missing health probes")
-        require("requests" in container["resources"] and "limits" in container["resources"], "Missing resource bounds")
+        resources = container.get("resources", {})
+        for bound in ("requests", "limits"):
+            values = resources.get(bound, {})
+            require(all(values.get(name) for name in ("cpu", "memory")), "Missing resource bounds")
 
 def main():
     path = Path(__file__).resolve().parents[1] / "k8s" / "workload.json"

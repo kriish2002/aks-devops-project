@@ -44,6 +44,28 @@ class ManifestContractTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "Missing health probes"):
             validate(self.sample)
 
+    def test_empty_service_ports(self):
+        self.service["spec"]["ports"] = []
+        with self.assertRaisesRegex(SystemExit, "Service ports must not be empty"):
+            validate(self.sample)
+
+    def test_empty_container_ports(self):
+        self.deployment["spec"]["template"]["spec"]["containers"][0]["ports"] = []
+        with self.assertRaisesRegex(SystemExit, "Container ports must not be empty"):
+            validate(self.sample)
+
+    def test_empty_container_list(self):
+        self.deployment["spec"]["template"]["spec"]["containers"] = []
+        with self.assertRaisesRegex(SystemExit, "Deployment must contain"):
+            validate(self.sample)
+
+    def test_empty_resource_bounds(self):
+        self.deployment["spec"]["template"]["spec"]["containers"][0]["resources"] = {
+            "requests": {}, "limits": {}
+        }
+        with self.assertRaisesRegex(SystemExit, "Missing resource bounds"):
+            validate(self.sample)
+
 
 if __name__ == "__main__":
     unittest.main()
