@@ -1,0 +1,33 @@
+"""Offline contract checks for the starter Deployment and Service."""
+import json
+from pathlib import Path
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit(message)
+
+def main():
+    path = Path(__file__).resolve().parents[1] / "k8s" / "workload.json"
+    items = json.loads(path.read_text(encoding="utf-8"))["items"]
+    require(len(items) == 2, "Expected one Deployment and one Service")
+    by_kind = {item["kind"]: item for item in items}
+    require(set(by_kind) == {"Deployment", "Service"}, "Unexpected resource kinds")
+    deployment = by_kind["Deployment"]
+    service = by_kind["Service"]
+    spec = deployment["spec"]
+    labels = spec["template"]["metadata"]["labels"]
+    for selector in (spec["selector"]["matchLabels"], service["spec"]["selector"]):
+        require(bool(selector) and all(labels.get(key) == value for key, value in selector.items()),
+                "Selector does not match pod labels")
+    require(deployment["metadata"]["namespace"] == service["metadata"]["namespace"], "Namespace mismatch")
+    require(service["spec"]["type"] == "ClusterIP", "Service must stay internal")
+    containers = spec["template"]["spec"]["containers"]
+    names = {port["name"] for container in containers for port in container["ports"]}
+    require(all(port["targetPort"] in names for port in service["spec"]["ports"]), "Service port mismatch")
+    for container in containers:
+        require("readinessProbe" in container and "livenessProbe" in container, "Missing health probes")
+        require("requests" in container["resources"] and "limits" in container["resources"], "Missing resource bounds")
+    print("Starter workload contract checks passed")
+
+if __name__ == "__main__":
+    main()
