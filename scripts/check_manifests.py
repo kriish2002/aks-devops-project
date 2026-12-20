@@ -6,9 +6,8 @@ def require(condition, message):
     if not condition:
         raise SystemExit(message)
 
-def main():
-    path = Path(__file__).resolve().parents[1] / "k8s" / "workload.json"
-    items = json.loads(path.read_text(encoding="utf-8"))["items"]
+def validate(workload):
+    items = workload["items"]
     require(len(items) == 2, "Expected one Deployment and one Service")
     by_kind = {item["kind"]: item for item in items}
     require(set(by_kind) == {"Deployment", "Service"}, "Unexpected resource kinds")
@@ -27,6 +26,10 @@ def main():
     for container in containers:
         require("readinessProbe" in container and "livenessProbe" in container, "Missing health probes")
         require("requests" in container["resources"] and "limits" in container["resources"], "Missing resource bounds")
+
+def main():
+    path = Path(__file__).resolve().parents[1] / "k8s" / "workload.json"
+    validate(json.loads(path.read_text(encoding="utf-8")))
     print("Starter workload contract checks passed")
 
 if __name__ == "__main__":

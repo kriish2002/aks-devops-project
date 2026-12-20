@@ -1,0 +1,49 @@
+import copy
+import json
+from pathlib import Path
+import unittest
+
+from scripts.check_manifests import validate
+
+
+class ManifestContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        path = Path(__file__).resolve().parents[1] / "k8s" / "workload.json"
+        cls.workload = json.loads(path.read_text(encoding="utf-8"))
+
+    def setUp(self):
+        self.sample = copy.deepcopy(self.workload)
+        self.deployment, self.service = self.sample["items"]
+
+    def test_valid(self):
+        validate(self.sample)
+
+    def test_wrong_selector(self):
+        self.service["spec"]["selector"] = {"app": "wrong"}
+        with self.assertRaisesRegex(SystemExit, "Selector"):
+            validate(self.sample)
+
+    def test_port_mismatch(self):
+        self.service["spec"]["ports"][0]["targetPort"] = "missing"
+        with self.assertRaisesRegex(SystemExit, "Service port mismatch"):
+            validate(self.sample)
+
+    def test_public_service(self):
+        self.service["spec"]["type"] = "LoadBalancer"
+        with self.assertRaisesRegex(SystemExit, "Service must stay internal"):
+            validate(self.sample)
+
+    def test_namespace_mismatch(self):
+        self.service["metadata"]["namespace"] = "wrong"
+        with self.assertRaisesRegex(SystemExit, "Namespace mismatch"):
+            validate(self.sample)
+
+    def test_missing_probe(self):
+        del self.deployment["spec"]["template"]["spec"]["containers"][0]["readinessProbe"]
+        with self.assertRaisesRegex(SystemExit, "Missing health probes"):
+            validate(self.sample)
+
+
+if __name__ == "__main__":
+    unittest.main()
