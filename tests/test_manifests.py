@@ -19,6 +19,16 @@ class ManifestContractTests(unittest.TestCase):
     def test_valid(self):
         validate(self.sample)
 
+    def test_wrong_deployment_selector(self):
+        self.deployment["spec"]["selector"]["matchLabels"] = {"app": "wrong"}
+        with self.assertRaisesRegex(SystemExit, "Selector"):
+            validate(self.sample)
+
+    def test_missing_liveness_probe(self):
+        del self.deployment["spec"]["template"]["spec"]["containers"][0]["livenessProbe"]
+        with self.assertRaisesRegex(SystemExit, "Missing health probes"):
+            validate(self.sample)
+
     def test_wrong_selector(self):
         self.service["spec"]["selector"] = {"app": "wrong"}
         with self.assertRaisesRegex(SystemExit, "Selector"):
