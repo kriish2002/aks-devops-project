@@ -29,6 +29,12 @@ def validate(workload):
     require(all(port["targetPort"] in names for port in service_ports), "Service port mismatch")
     for container in containers:
         require("readinessProbe" in container and "livenessProbe" in container, "Missing health probes")
+        ports = container["ports"]
+        valid_ports = {port["containerPort"] for port in ports}
+        valid_ports.update(port["name"] for port in ports if "name" in port)
+        for probe_name in ("readinessProbe", "livenessProbe"):
+            http = container[probe_name].get("httpGet", {})
+            require(http.get("port") in valid_ports, f"{probe_name} HTTP port mismatch")
         resources = container.get("resources", {})
         for bound in ("requests", "limits"):
             values = resources.get(bound, {})
