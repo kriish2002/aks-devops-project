@@ -44,6 +44,21 @@ class ManifestContractTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "Missing health probes"):
             validate(self.sample)
 
+    def test_wrong_probe_port(self):
+        container = self.deployment["spec"]["template"]["spec"]["containers"][0]
+        for name in ("readinessProbe", "livenessProbe"):
+            with self.subTest(probe=name):
+                original = container[name]["httpGet"]["port"]
+                container[name]["httpGet"]["port"] = "missing"
+                with self.assertRaisesRegex(SystemExit, "HTTP port mismatch"):
+                    validate(self.sample)
+                container[name]["httpGet"]["port"] = original
+
+    def test_numeric_probe_port(self):
+        container = self.deployment["spec"]["template"]["spec"]["containers"][0]
+        container["readinessProbe"]["httpGet"]["port"] = 80
+        validate(self.sample)
+
     def test_empty_service_ports(self):
         self.service["spec"]["ports"] = []
         with self.assertRaisesRegex(SystemExit, "Service ports must not be empty"):
