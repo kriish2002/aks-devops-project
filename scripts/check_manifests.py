@@ -23,10 +23,15 @@ def validate(workload):
     containers = spec["template"]["spec"]["containers"]
     require(bool(containers), "Deployment must contain at least one container")
     require(all(container.get("ports") for container in containers), "Container ports must not be empty")
-    names = {port["name"] for container in containers for port in container["ports"]}
+    names = {port["name"] for container in containers for port in container["ports"] if "name" in port}
+    numbers = {port["containerPort"] for container in containers for port in container["ports"]}
     service_ports = service["spec"].get("ports", [])
     require(bool(service_ports), "Service ports must not be empty")
-    require(all(port["targetPort"] in names for port in service_ports), "Service port mismatch")
+    for port in service_ports:
+        target = port.get("targetPort", port.get("port"))
+        require((isinstance(target, str) and target in names) or
+                (type(target) is int and target in numbers),
+                "Service port mismatch")
     for container in containers:
         require("readinessProbe" in container and "livenessProbe" in container, "Missing health probes")
         ports = container["ports"]
