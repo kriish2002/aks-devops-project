@@ -29,6 +29,27 @@ class ManifestContractTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "Service port mismatch"):
             validate(self.sample)
 
+    def test_numeric_target_port(self):
+        self.service["spec"]["ports"][0]["targetPort"] = 80
+        validate(self.sample)
+
+    def test_wrong_numeric_target_port(self):
+        self.service["spec"]["ports"][0]["targetPort"] = 8080
+        with self.assertRaisesRegex(SystemExit, "Service port mismatch"):
+            validate(self.sample)
+
+    def test_unnamed_container_port(self):
+        container = self.deployment["spec"]["template"]["spec"]["containers"][0]
+        del container["ports"][0]["name"]
+        for name in ("readinessProbe", "livenessProbe"):
+            container[name]["httpGet"]["port"] = 80
+        self.service["spec"]["ports"][0]["targetPort"] = 80
+        validate(self.sample)
+
+    def test_default_target_port(self):
+        del self.service["spec"]["ports"][0]["targetPort"]
+        validate(self.sample)
+
     def test_public_service(self):
         self.service["spec"]["type"] = "LoadBalancer"
         with self.assertRaisesRegex(SystemExit, "Service must stay internal"):
