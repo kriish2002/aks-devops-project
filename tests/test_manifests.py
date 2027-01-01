@@ -112,6 +112,29 @@ class ManifestContractTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "Missing resource bounds"):
             validate(self.sample)
 
+    def test_invalid_container_port_numbers(self):
+        port = self.deployment["spec"]["template"]["spec"]["containers"][0]["ports"][0]
+        for value in (0, -1, 65536, True, "80"):
+            with self.subTest(port=value):
+                port["containerPort"] = value
+                with self.assertRaisesRegex(SystemExit, "Container port must be an integer"):
+                    validate(self.sample)
+
+    def test_invalid_service_port_numbers(self):
+        port = self.service["spec"]["ports"][0]
+        for value in (0, -1, 65536, False, "80"):
+            with self.subTest(port=value):
+                port["port"] = value
+                with self.assertRaisesRegex(SystemExit, "Service port must be an integer"):
+                    validate(self.sample)
+
+    def test_boolean_probe_port_is_rejected(self):
+        container = self.deployment["spec"]["template"]["spec"]["containers"][0]
+        container["ports"][0]["containerPort"] = 1
+        container["readinessProbe"]["httpGet"]["port"] = True
+        with self.assertRaisesRegex(SystemExit, "HTTP port mismatch"):
+            validate(self.sample)
+
 
 if __name__ == "__main__":
     unittest.main()
